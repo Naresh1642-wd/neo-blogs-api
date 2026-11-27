@@ -38,6 +38,28 @@ app.use(
   })
 )
 
+const PORT = process.env.PORT || 5000
+const connectionUrl = process.env.CONNECTION_URL
+
+if (!connectionUrl) {
+  console.error('[api] CONNECTION_URL is not set')
+  process.exitCode = 1
+}
+
+// One shared connection promise. On serverless hosts (Vercel) the app is imported per
+// cold start and requests can arrive before it is ready, so every request waits for it.
+const dbReady = connectionUrl ? mongoose.connect(connectionUrl) : Promise.reject(new Error('CONNECTION_URL is not set'))
+dbReady.catch((error) => console.error('[api] database connection failed:', error instanceof Error ? error.message : error))
+
+app.use(async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    await dbReady
+    next()
+  } catch {
+    res.status(503).json({ message: 'Service temporarily unavailable' })
+  }
+})
+
 app.use('/posts', postRoutes)
 app.use('/user', userRoutes)
 
@@ -59,20 +81,10 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   return res.status(500).json({ message: 'Something Went Wrong!' })
 })
 
-const PORT = process.env.PORT || 5000
-const connectionUrl = process.env.CONNECTION_URL
-
-if (!connectionUrl) {
-  process.exitCode = 1
-} else {
-  mongoose
-    .connect(connectionUrl)
-    .then(() => {
-      app.listen(PORT)
-    })
-    .catch(() => {
-      process.exitCode = 1
-    })
+// A long-running server (local dev, Render, Railway...) listens itself; Vercel supplies
+// its own listener and calls the exported app per request.
+if (!process.env.VERCEL) {
+  dbReady.then(() => app.listen(PORT)).catch(() => undefined)
 }
 
 export default app
