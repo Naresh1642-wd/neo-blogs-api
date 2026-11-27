@@ -8,7 +8,9 @@
     "start": "nodemon --exec tsx index.ts",
     "dev": "tsx watch index.ts",
     "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "mail:test": "tsx scripts/mail-test.ts"
   },
   "keywords": [],
   "author": "",
@@ -23,6 +25,7 @@
     "express": "^4.22.3",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.13.2",
+    "nodemailer": "^10.6.1",
     "nodemon": "^3.1.14"
   },
   "devDependencies": {
@@ -30,6 +33,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

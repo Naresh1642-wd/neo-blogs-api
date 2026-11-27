@@ -12,7 +12,10 @@
     "resolveJsonModule": true
   },
   "include": [
+    "scripts/**/*.ts",
     "index.ts",
+    "utils/**/*.ts",
+    "services/**/*.ts",
     "controllers/**/*.ts",
     "middleware/**/*.ts",
     "models/**/*.ts",

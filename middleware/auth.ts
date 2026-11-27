@@ -5,34 +5,45 @@ interface AuthTokenPayload extends JwtPayload {
   id?: string
 }
 
-const auth = async (req: Request, res: Response, next: NextFunction) => {
+/** Returns the verified user id for a request, or undefined. */
+function readUserId(req: Request): string | undefined {
+  const authHeader = req.headers.authorization
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return undefined
+
+  const token = authHeader.split(' ')[1]
+  const secret = process.env.JWT_SECRET_KEY
+  if (!token || !secret) return undefined
+
   try {
-    const authHeader = req.headers.authorization
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'Authentication required' })
-    }
+    const decoded = jwt.verify(token, secret) as AuthTokenPayload
+    return decoded?.id
+  } catch {
+    return undefined
+  }
+}
 
-    const token = authHeader.split(' ')[1]
-    const isCustomAuth = token.length < 500
+/** Requires a valid token. Every token is verified against our own secret. */
+const auth = (req: Request, res: Response, next: NextFunction) => {
+  if (!process.env.JWT_SECRET_KEY) {
+    return res.status(500).json({ message: 'Server configuration error' })
+  }
+  if (!req.headers.authorization?.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Authentication required' })
+  }
 
-    let decodedData: AuthTokenPayload | string | null
-
-    if (token && isCustomAuth) {
-      const secret = process.env.JWT_SECRET_KEY
-      if (!secret) {
-        return res.status(500).json({ message: 'Server configuration error' })
-      }
-      decodedData = jwt.verify(token, secret) as AuthTokenPayload
-      req.userId = decodedData?.id
-    } else {
-      decodedData = jwt.decode(token) as AuthTokenPayload | null
-      req.userId = decodedData?.sub
-    }
-
-    return next()
-  } catch (error) {
+  const userId = readUserId(req)
+  if (!userId) {
     return res.status(401).json({ message: 'Invalid or expired token' })
   }
+
+  req.userId = userId
+  return next()
+}
+
+/** Sets req.userId when a valid token is present but never rejects. */
+export const optionalAuth = (req: Request, _res: Response, next: NextFunction) => {
+  req.userId = readUserId(req)
+  next()
 }
 
 export default auth

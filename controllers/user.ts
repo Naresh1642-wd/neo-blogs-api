@@ -1,90 +1,66 @@
-import type { Request, Response } from 'express'
-import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
+/**
+ * HTTP layer for accounts: read the request, call the service, send the response.
+ * No database access or business rules here; see services/userService.ts.
+ */
+import type { Request } from 'express'
 
-import User from '../models/user.js'
+import * as users from '../services/userService.js'
+import { asyncHandler } from '../utils/http.js'
 
-interface SignInBody {
-  email?: string
-  password?: string
-}
+const body = (req: Request) => (req.body ?? {}) as Record<string, unknown>
+const me = (req: Request) => req.userId as string
 
-interface SignUpBody {
-  name?: string
-  email?: string
-  password?: string
-  confirmPassword?: string
-}
+// Authentication
+export const signIn = asyncHandler(async (req, res) => {
+  res.json(await users.signIn(body(req)))
+})
+export const signUp = asyncHandler(async (req, res) => {
+  res.json(await users.signUp(body(req)))
+})
+export const googleSignIn = asyncHandler(async (req, res) => {
+  res.json(await users.googleSignIn(body(req)))
+})
+export const githubSignIn = asyncHandler(async (req, res) => {
+  res.json(await users.githubSignIn(body(req)))
+})
 
-export const signIn = async (req: Request<unknown, unknown, SignInBody>, res: Response) => {
-  const { email = '', password = '' } = req.body
+// Email verification and password recovery
+export const verifyEmail = asyncHandler(async (req, res) => {
+  res.json(await users.verifyEmail(body(req)))
+})
+export const resendVerification = asyncHandler(async (req, res) => {
+  res.json(await users.resendVerification(me(req)))
+})
+export const forgotPassword = asyncHandler(async (req, res) => {
+  res.json(await users.forgotPassword(body(req)))
+})
+export const resetPassword = asyncHandler(async (req, res) => {
+  res.json(await users.resetPassword(body(req)))
+})
 
-  try {
-    const existingUser = await User.findOne({ email })
+// Current user
+export const getMe = asyncHandler(async (req, res) => {
+  res.json(await users.getMe(me(req)))
+})
+export const updateMe = asyncHandler(async (req, res) => {
+  res.json(await users.updateMe(me(req), body(req)))
+})
+export const changePassword = asyncHandler(async (req, res) => {
+  res.json(await users.changePassword(me(req), body(req)))
+})
 
-    if (!existingUser) {
-      return res.status(404).json({ message: 'User Does Not Exist' })
-    }
+// Bookmarks
+export const toggleBookmark = asyncHandler<{ postId: string }>(async (req, res) => {
+  res.json(await users.toggleBookmark(me(req), req.params.postId))
+})
+export const getBookmarks = asyncHandler(async (req, res) => {
+  res.json(await users.getBookmarks(me(req)))
+})
 
-    const isPasswordCorrect = await bcrypt.compare(
-      password,
-      existingUser.password
-    )
-
-    if (!isPasswordCorrect) {
-      return res.status(400).json({ message: 'Invalid Credentials' })
-    }
-
-    const secret = process.env.JWT_SECRET_KEY
-    if (!secret) {
-      return res.status(500).json({ message: 'Server configuration error' })
-    }
-
-    const token = jwt.sign(
-      { email: existingUser.email, id: existingUser._id },
-      secret,
-      { expiresIn: '1hr' }
-    )
-
-    return res.status(200).json({ result: existingUser, token })
-  } catch (error) {
-    return res.status(500).json({ message: 'Something Went Wrong!' })
-  }
-}
-
-export const signUp = async (req: Request<unknown, unknown, SignUpBody>, res: Response) => {
-  const { name = '', email = '', password = '', confirmPassword = '' } = req.body
-
-  try {
-    const existingUser = await User.findOne({ email })
-
-    if (existingUser) {
-      return res.status(400).json({ message: 'User Already Exists!' })
-    }
-
-    if (password !== confirmPassword) {
-      return res.status(400).json({ message: 'Passwords Do Not Match!' })
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 12)
-
-    const result = await User.create({ email, name, password: hashedPassword })
-
-    const secret = process.env.JWT_SECRET_KEY
-    if (!secret) {
-      return res.status(500).json({ message: 'Server configuration error' })
-    }
-
-    const token = jwt.sign(
-      { email: result.email, id: result._id },
-      secret,
-      {
-        expiresIn: '1hr',
-      }
-    )
-
-    return res.status(200).json({ result, token })
-  } catch (error) {
-    return res.status(500).json({ message: 'Something Went Wrong!' })
-  }
-}
+// Follows and public profiles
+export const toggleFollow = asyncHandler<{ id: string }>(async (req, res) => {
+  res.json(await users.toggleFollow(me(req), req.params.id))
+})
+export const getProfile = asyncHandler<{ id: string }>(async (req, res) => {
+  res.json(await users.getProfile(req.params.id, req.userId))
+})
