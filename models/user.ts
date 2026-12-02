@@ -11,6 +11,16 @@ export interface IUser {
   bookmarks: string[]
   /** User ids this user follows */
   following: string[]
+  /** Missing means a normal user. Only set by the create-admin script or a super admin. */
+  role?: 'user' | 'admin' | 'superadmin'
+  /** Custom role (models/role.ts) whose permissions this admin receives. */
+  roleId?: string
+  /** Extra permissions granted on top of the role (super admins implicitly have all). */
+  permissions: string[]
+  /** Suspended accounts cannot sign in. Missing means active. */
+  status?: 'active' | 'suspended'
+  /** Bumped to sign the user out everywhere: tokens carrying an older value stop working. */
+  tokenVersion?: number
   /** false only for accounts created after email verification was introduced */
   emailVerified?: boolean
   /** false for social-login accounts that never chose a password */
@@ -32,6 +42,11 @@ const userSchema = new mongoose.Schema<IUser>({
   avatar: { type: String, default: '' },
   bookmarks: { type: [String], default: [] },
   following: { type: [String], default: [] },
+  role: { type: String, enum: ['user', 'admin', 'superadmin'] },
+  roleId: { type: String, index: true },
+  permissions: { type: [String], default: [] },
+  status: { type: String, enum: ['active', 'suspended'] },
+  tokenVersion: { type: Number, default: 0 },
   emailVerified: { type: Boolean },
   hasPassword: { type: Boolean },
   verifyTokenHash: { type: String, select: false },

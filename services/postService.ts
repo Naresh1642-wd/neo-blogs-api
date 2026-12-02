@@ -401,6 +401,15 @@ export async function updatePost(userId: string, id: string, body: Record<string
   const post = await loadOwnedPost(id, userId, 'edit')
   const nextStatus = parseStatus(body.status)
 
+  // A story a moderator took down stays down until a moderator restores it.
+  if (post.moderation?.at && nextStatus && nextStatus !== 'draft') {
+    throw forbidden(
+      `This story was unpublished by a moderator${
+        post.moderation.reason ? `: ${post.moderation.reason}` : ''
+      }. It can be edited but not republished.`
+    )
+  }
+
   if (typeof body.title === 'string') {
     post.title = body.title.trim().slice(0, MAX_TITLE_LENGTH)
   }

@@ -7,6 +7,7 @@ dotenv.config()
 
 import postRoutes from './routes/posts.js'
 import userRoutes from './routes/user.js'
+import adminRoutes from './routes/admin.js'
 import { sharePage, sitemap } from './controllers/seo.js'
 import { HttpError } from './utils/errors.js'
 
@@ -62,6 +63,7 @@ app.use(async (_req: Request, res: Response, next: NextFunction) => {
 
 app.use('/posts', postRoutes)
 app.use('/user', userRoutes)
+app.use('/admin', adminRoutes)
 
 // Public SEO endpoints: link-preview pages and the sitemap
 app.get('/share/:id', sharePage)

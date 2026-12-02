@@ -164,3 +164,21 @@ export function sendPasswordResetEmail(to: string, name: string, token: string) 
     link: `${clientUrl()}/reset-password/${token}`,
   })
 }
+
+/** Tells an author a moderator acted on their story. Links to their dashboard. */
+export function sendModerationEmail(
+  to: string,
+  name: string,
+  subject: string,
+  heading: string,
+  body: string
+) {
+  return sendMail({
+    to,
+    subject,
+    heading,
+    body: `Hi ${name}, ${body}`,
+    buttonLabel: 'Open your dashboard',
+    link: `${clientUrl()}/dashboard`,
+  })
+}

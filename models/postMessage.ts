@@ -27,6 +27,8 @@ export interface IPostMessage {
   /** Missing on legacy posts, which are treated as published. */
   status?: PostStatus
   publishAt?: Date
+  /** Set when a moderator unpublished the story; the author cannot republish it. */
+  moderation?: { reason?: string; by?: string; byId?: string; at?: Date; previousStatus?: string }
   createdAt: Date | string
   updatedAt?: Date | string
 }
@@ -66,6 +68,10 @@ const postSchema = new mongoose.Schema<IPostMessage>(
       default: 'published',
     },
     publishAt: Date,
+    moderation: {
+      type: { reason: String, by: String, byId: String, at: Date, previousStatus: String },
+      default: undefined,
+    },
     createdAt: {
       type: Date,
       default: () => new Date(),

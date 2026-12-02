@@ -9,7 +9,8 @@ import mongoose from 'mongoose'
 
 import PostMessage from '../models/postMessage.js'
 import User from '../models/user.js'
-import { HttpError, badRequest, notFound, unauthorized } from '../utils/errors.js'
+import { HttpError, badRequest, forbidden, notFound, unauthorized } from '../utils/errors.js'
+import { effectivePermissions, normalizeRole } from '../utils/permissions.js'
 import { sendPasswordResetEmail, sendVerificationEmail } from '../utils/mailer.js'
 import {
   buildFeedFilter,
@@ -42,13 +43,22 @@ export function sanitizeUser(user: UserDoc) {
     hasPassword: user.hasPassword !== false,
     bookmarks: user.bookmarks || [],
     following: user.following || [],
+    role: normalizeRole(user.role),
+    permissions: effectivePermissions(user.role, user.permissions || []),
   }
 }
 
-function authResult(user: UserDoc) {
+/** Issues a session for every sign-in route (password, social, admin). Refuses suspended accounts. */
+export function authResult(user: UserDoc) {
+  if (user.status === 'suspended') throw forbidden('This account has been suspended')
   const secret = process.env.JWT_SECRET_KEY
   if (!secret) throw new HttpError(500, 'Server configuration error')
-  const token = jwt.sign({ email: user.email, id: user._id }, secret, { expiresIn: '1hr' })
+  // `tv` ties the token to the account's tokenVersion so it can be revoked server-side.
+  const token = jwt.sign(
+    { email: user.email, id: user._id, tv: user.tokenVersion ?? 0 },
+    secret,
+    { expiresIn: '1hr' }
+  )
   return { result: sanitizeUser(user), token }
 }
 
@@ -178,6 +188,7 @@ export async function resetPassword(body: Body) {
   user.password = await bcrypt.hash(password, 12)
   user.hasPassword = true
   user.emailVerified = true // they just proved they control the inbox
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1 // sign out any other sessions
   await user.save()
   await User.updateOne({ _id: user._id }, { $unset: { resetTokenHash: 1, resetTokenExpires: 1 } })
   return { message: 'Password updated. You can now sign in.' }
